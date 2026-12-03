@@ -23,6 +23,7 @@ protected:
 	Network ReconstructPostfix() const;
 	size_t NumViolatedOpairs(uint64_t x) const;
 	uint64_t ComputeSimilarity(uint64_t x) const;
+	uint64_t XCost() const;
 	std::optional<uint64_t> ChooseNewInput() const;
 	void UpdateOpairs(uint64_t x);
 	void AddNewInput(uint64_t x);

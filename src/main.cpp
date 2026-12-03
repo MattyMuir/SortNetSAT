@@ -3,42 +3,32 @@
 #include <random>
 #include <numeric>
 #include <algorithm>
+#include <atomic>
+#include <iostream>
+#include <thread>
 
 #include <subsumption.h>
 
-#include "PairfulBuilder.h"
+#include "Timer.h"
 #include "PrefixSet.h"
 #include "UnextendableSetBuilder.h"
 
-void SaveSet(const std::string& filepath, const std::vector<uint64_t>& X)
-{
-	std::ofstream file{ filepath };
-	for (uint64_t x : X)
-		file << x << '\n';
-}
+// === Parameters ===
+static PrefixSet allPrefixes{ "C:\\Users\\matty\\source\\repos\\SortNetSAT\\prefixes\\18_3_sym.txt" };
+uint8_t globalN = 18;
+uint8_t globalD = 7;
+bool globalSymmetric = true;
+size_t numMoieties = 1000;
+size_t builderSetSize = 5000;
+// ==================
 
-std::vector<uint64_t> LoadSet(const std::string& filepath)
-{
-	std::ifstream file{ filepath };
-
-	std::string line;
-	std::vector<uint64_t> X;
-	while (std::getline(file, line))
-		X.push_back(std::stoull(line));
-
-	return X;
-}
-
-void PropagateMoiety(PrefixSet& prefixes, const std::vector<uint64_t>& moiety, uint8_t n, bool symmetric)
+size_t PropagateMoiety(const PrefixSet& prefixes, const std::vector<uint64_t>& moiety, uint8_t n, bool symmetric)
 {
 	SubsumptionSolver solver{ n, symmetric };
 
 	size_t numSubsumed = 0;
 	for (size_t prefixIdx = 0; prefixIdx < prefixes.Size(); prefixIdx++)
 	{
-		// Skip already-unextendable prefixes
-		if (prefixes.State(prefixIdx) != PrefixSet::Unknown) continue;
-
 		// Get outputs of other prefix
 		const Network& otherPrefix = prefixes[prefixIdx];
 		std::vector<uint64_t> otherOutputs = FactoredOutputSet{ otherPrefix, n }.ToVector();
@@ -46,44 +36,17 @@ void PropagateMoiety(PrefixSet& prefixes, const std::vector<uint64_t>& moiety, u
 		// Check for subsumption
 		auto result = solver.Solve(moiety, otherOutputs, 1, otherPrefix);
 		if (result == DoesSubsume)
-		{
-			prefixes.SetStatus(prefixIdx, false);
 			numSubsumed++;
-		}
-		std::print("{}/{}\r", numSubsumed, prefixIdx + 1);
-	}
-	std::println();
-}
 
-size_t NumOPairs(const std::vector<uint64_t>& X, uint8_t n)
-{
-	// Initialize ordered-pair masks
-	// Bit j in opairs[i] indicates if (i, j) is an ordered pair
-	std::vector<uint64_t> opairs(n);
-	for (uint8_t i = 0; i < n; i++)
-		opairs[i] = (((uint64_t)-1) << (i + 1)) & ((1ULL << n) - 1);
-
-	// Update opairs for each element in X
-	for (uint64_t x : X)
-	{
-		uint64_t bits = x;
-		while (bits)
-		{
-			int i = std::countr_zero(bits);
-			bits &= bits - 1;
-			opairs[i] &= x;
-		}
+		//std::print("{}/{}\r", numSubsumed, prefixIdx + 1);
 	}
 
-	size_t numOpairs = 0;
-	for (uint64_t mask : opairs)
-		numOpairs += std::popcount(mask);
-	return numOpairs;
+	return numSubsumed;
 }
 
 std::vector<const Network*> RandomSubset(const PrefixSet& prefixes, size_t size)
 {
-	static std::mt19937_64 gen{ 123456 };
+	thread_local std::mt19937_64 gen{ std::random_device{}() };
 	std::vector<size_t> idxs(prefixes.Size());
 	std::iota(idxs.begin(), idxs.end(), 0);
 	std::shuffle(idxs.begin(), idxs.end(), gen);
@@ -96,60 +59,52 @@ std::vector<const Network*> RandomSubset(const PrefixSet& prefixes, size_t size)
 	return subset;
 }
 
-std::vector<std::vector<size_t>> NumViolations(const std::vector<uint64_t>& X, uint8_t n)
+void BuildAndTestMoiety(const std::vector<const Network*>& prefixes)
 {
-	std::vector<std::vector<size_t>> numViolations(n, std::vector<size_t>(n));
-	for (uint64_t x : X)
-	{
-		for (uint8_t i = 0; i < n; i++)
-		{
-			for (uint8_t j = 0; j < n; j++)
-			{
-				bool xi = (x >> i) & 1ULL;
-				bool xj = (x >> j) & 1ULL;
-				if (xi && !xj) numViolations[i][j]++;
-			}
-		}
-	}
+	// Build moiety
+	UnextendableSetBuilder builder{ globalN, globalD, globalSymmetric, prefixes, false };
+	auto moiety = builder.Build();
+	
+	// Propagate moiety
+	Timer propagateTimer;
+	size_t numSubsumed = PropagateMoiety(allPrefixes, moiety, globalN, globalSymmetric);
+	propagateTimer.Stop();
 
-	return numViolations;
+	// Log result
+	double scoreTime = builder.GetTotalScoreTime();
+	double satTime = builder.GetTotalSATTime();
+	double propagateTime = propagateTimer.GetSeconds();
+	std::println("{},{},{},{},{}",
+		moiety.size(),
+		numSubsumed,
+		scoreTime,
+		satTime,
+		propagateTime);
+	std::cout.flush();
 }
 
-void LogViolations(const std::vector<uint64_t>& X, uint8_t n)
+std::atomic<size_t> numStarted = 0;
+void BuilderThread()
 {
-	struct Pair { uint8_t i, j; };
+	for (;;)
+	{
+		size_t moietyIdx = numStarted.fetch_add(1, std::memory_order_relaxed);
+		if (moietyIdx >= numMoieties) break;
 
-	auto numViolations = NumViolations(X, n);
-
-	std::vector<std::pair<Pair, size_t>> labelled;
-	for (uint8_t i = 0; i < n; i++)
-		for (uint8_t j = i + 1; j < n; j++)
-			labelled.emplace_back(Pair{ i, j }, numViolations[i][j]);
-
-	std::ranges::sort(labelled, {}, [](const auto& x) { return x.second; });
-	for (const auto& [pair, count] : labelled)
-		std::println("({:<3}, {:>3}): {}", pair.i, pair.j, count);
+		auto prefixes = RandomSubset(allPrefixes, builderSetSize);
+		BuildAndTestMoiety(prefixes);
+	}
 }
 
 int main()
 {
-	PairfulBuilder builder{ 18, 7, true };
-	auto X = builder.Build();
-	SaveSet("moiety_plain_window.txt", X);
+	std::println("|X|,numSubsumed,scoreTime,satTime,propagateTime");
+	std::cout.flush();
 
-	/*
-	PrefixSet prefixes{ "C:\\Users\\matty\\source\\repos\\SortNetSAT\\prefixes\\18_3_sym.txt" };
-	auto subset = RandomSubset(prefixes, 5'000);
-	UnextendableSetBuilder builder{ 18, 7, true, subset, true };
-	auto X = builder.Build();
-	SaveSet("moiety2.txt", X);
-	*/
+	std::vector<std::thread> threads;
+	size_t numThreads = std::thread::hardware_concurrency();
+	for (size_t threadIdx = 0; threadIdx < numThreads; threadIdx++)
+		threads.emplace_back(BuilderThread);
 
-	/*
-	auto X = LoadSet("moiety2.txt");
-	std::println("|X| = {}", X.size());
-	std::println("Num Opairs = {}", NumOPairs(X, 18));
-	PrefixSet prefixes{ "C:\\Users\\matty\\source\\repos\\SortNetSAT\\prefixes\\18_3_sym.txt" };
-	PropagateMoiety(prefixes, X, 18, true);
-	*/
+	for (auto& thread : threads) thread.join();
 }
