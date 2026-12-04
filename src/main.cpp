@@ -6,13 +6,13 @@
 int main()
 {
 	// Load prefixes
-	PrefixSet allPrefixes{ "C:\\Users\\matty\\source\\repos\\SortNetSAT\\prefixes\\16_3_sym.txt" };
+	PrefixSet allPrefixes{ "./prefixes/18_3_sym.txt" };
 	std::println("Loaded {} prefixes", allPrefixes.Size());
 	std::cout.flush();
 
 	// Initialize tester object
-	uint8_t n = 16;
-	uint8_t d = 5;
+	uint8_t n = 18;
+	uint8_t d = 7;
 	bool symmetric = true;
 	BuilderTester tester{ n, d, symmetric, allPrefixes };
 
