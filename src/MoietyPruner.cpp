@@ -52,7 +52,7 @@ void MoietyPruner::CheckWorker()
 {
 	while (globalPrefixes.NumRemaining() > desiredSize)
 	{
-		// Get a random subset and build an unextendable set
+		// Get a random subset and build a moiety
 		auto prefixSubset = GetRandomSubset(5000);
 		MoietyBuilder builder{ n, d, symmetric, prefixSubset, false };
 		auto moiety = builder.Build();
@@ -63,7 +63,7 @@ void MoietyPruner::CheckWorker()
 		if (moiety.empty())
 			std::println("\nBuild failed   SAT/Score: {:.2f}/{:.2f}", satTime, scoreTime);
 		else
-			std::println("\nFound unextendable: |X| = {}   SAT/Score: {:.2f}/{:.2f}", moiety.size(), satTime, scoreTime);
+			std::println("\nFound moiety: |X| = {}   SAT/Score: {:.2f}/{:.2f}", moiety.size(), satTime, scoreTime);
 		std::cout.flush();
 		if (moiety.empty()) continue;
 
