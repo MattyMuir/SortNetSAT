@@ -1,6 +1,7 @@
 #include "SimpleMoietyPruner.h"
 
 #include <thread>
+#include <iostream>
 
 #include <subsumption.h>
 
@@ -50,6 +51,7 @@ void SimpleMoietyPruner::PruneWorker()
 			extendTimer.GetSeconds(),
 			propagateTimer.GetSeconds(),
 			globalPrefixes.NumRemaining());
+		std::cout.flush();
 	}
 }
 

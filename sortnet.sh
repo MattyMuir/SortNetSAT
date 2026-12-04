@@ -4,7 +4,7 @@
 #SBATCH -N 1
 #SBATCH -c 128
 #SBATCH --mem=200G
-#SBATCH --time=06:00:00
+#SBATCH --time=0-06:00:00
 #SBATCH --gres=tmp:1G
 #SBATCH -p multi
 #SBATCH -o runs/out-%j.log

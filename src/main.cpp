@@ -12,9 +12,10 @@
 #include "Timer.h"
 #include "PrefixSet.h"
 #include "UnextendableSetBuilder.h"
+#include "IncrementalExtender.h"
 
 // === Parameters ===
-static PrefixSet allPrefixes{ "C:\\Users\\matty\\source\\repos\\SortNetSAT\\prefixes\\18_3_sym.txt" };
+static PrefixSet allPrefixes{ "./prefixes/18_3_sym.txt" };
 uint8_t globalN = 18;
 uint8_t globalD = 7;
 bool globalSymmetric = true;
@@ -83,21 +84,51 @@ void BuildAndTestMoiety(const std::vector<const Network*>& prefixes)
 	std::cout.flush();
 }
 
+void BuildAndTestMoietyIncr(const Network& prefix)
+{
+	// Build moiety
+	IncrementalExtender extender{ globalN, globalD, globalSymmetric, prefix, false };
+	Timer satTimer;
+	extender.Extend();
+	satTimer.Stop();
+	auto moiety = extender.GetIncludedInputs();
+
+	// Propagate moiety
+	Timer propagateTimer;
+	size_t numSubsumed = PropagateMoiety(allPrefixes, moiety, globalN, globalSymmetric);
+	propagateTimer.Stop();
+
+	// Log result
+	double satTime = satTimer.GetSeconds();
+	double propagateTime = propagateTimer.GetSeconds();
+	std::println("{},{},{},{},{}",
+		moiety.size(),
+		numSubsumed,
+		"",
+		satTime,
+		propagateTime);
+	std::cout.flush();
+}
+
 std::atomic<size_t> numStarted = 0;
 void BuilderThread()
 {
+	thread_local std::mt19937_64 gen{ std::random_device{}() };
+	std::uniform_int_distribution<size_t> dist{ 0, allPrefixes.Size() - 1 };
+
 	for (;;)
 	{
 		size_t moietyIdx = numStarted.fetch_add(1, std::memory_order_relaxed);
 		if (moietyIdx >= numMoieties) break;
 
-		auto prefixes = RandomSubset(allPrefixes, builderSetSize);
-		BuildAndTestMoiety(prefixes);
+		const Network& prefix = allPrefixes[dist(gen)];
+		BuildAndTestMoietyIncr(prefix);
 	}
 }
 
 int main()
 {
+	std::println("Loaded {} prefixes", allPrefixes.Size());
 	std::println("|X|,numSubsumed,scoreTime,satTime,propagateTime");
 	std::cout.flush();
 

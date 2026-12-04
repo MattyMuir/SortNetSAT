@@ -3,6 +3,7 @@
 #include <print>
 #include <random>
 #include <ranges>
+#include <algorithm>
 
 #include "Prefixes/prefixes.h"
 

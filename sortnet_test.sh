@@ -3,7 +3,7 @@
 # Request resources:
 #SBATCH -N 1
 #SBATCH -c 128
-#SBATCH --mem=100G
+#SBATCH --mem=200G
 #SBATCH --time=00:15:00
 #SBATCH --gres=tmp:1G
 #SBATCH -p test

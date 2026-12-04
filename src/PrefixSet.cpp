@@ -1,12 +1,16 @@
 #include "PrefixSet.h"
 
 #include <fstream>
+#include <iostream>
 #include <cassert>
 
 PrefixSet::PrefixSet(const std::string& filepath)
 {
 	// Load prefixes from file
 	std::ifstream file{ filepath };
+	if (!file)
+		std::cerr << "Failed to load prefix file!\n";
+	
 	std::string line;
 	while (std::getline(file, line))
 		prefixes.emplace_back(ParseNetwork(line));
