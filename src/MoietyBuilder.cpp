@@ -8,6 +8,7 @@
 #include <numeric>
 
 #include "Timer.h"
+#include "Prefixes/prefixes.h"
 
 MoietyBuilder::MoietyBuilder(uint8_t n_, uint8_t d_, bool symmetric_, const std::vector<const Network*>& prefixes, bool logging_)
 	: n(n_), d(d_), symmetric(symmetric_), logging(logging_),
@@ -134,19 +135,31 @@ Network MoietyBuilder::ReconstructPostfix() const
 	return generator.ParseAssignment(assignment);
 }
 
-std::optional<uint64_t> MoietyBuilder::ChooseNewInput(const std::vector<size_t>& scores) const
+std::optional<uint64_t> MoietyBuilder::ChooseNewInput(const std::vector<size_t>& subScores) const
 {
+	struct InputScore
+	{
+		size_t subScore;
+		uint64_t negWindowWidth;
+		auto operator<=>(const InputScore& other) const = default;
+	};
+
 	Network postfix = ReconstructPostfix();
 
 	std::optional<uint64_t> bestElement = std::nullopt;
-	size_t bestScore = 0;
+	InputScore bestScore{ 0, 0 };
 	for (uint64_t x = 0; x < (1ULL << n); x++)
 	{
-		if (scores[x] <= bestScore) continue;
-		if (IsSorted(n, postfix(x))) continue;
+		// Score element
+		size_t subScore = subScores[x];
+		uint64_t negWindowWidth = n - WindowWidth(n, x);
+		InputScore score{ subScore, negWindowWidth };
 
+		// Update best element and score
+		if (score <= bestScore) continue;
+		if (IsSorted(n, postfix(x))) continue;
 		bestElement = x;
-		bestScore = scores[x];
+		bestScore = score;
 	}
 
 	return bestElement;
