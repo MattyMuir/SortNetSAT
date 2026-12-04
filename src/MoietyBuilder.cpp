@@ -1,4 +1,4 @@
-#include "UnextendableSetBuilder.h"
+#include "MoietyBuilder.h"
 
 #include <print>
 #include <iostream>
@@ -9,7 +9,7 @@
 
 #include "Timer.h"
 
-UnextendableSetBuilder::UnextendableSetBuilder(uint8_t n_, uint8_t d_, bool symmetric_, const std::vector<const Network*>& prefixes, bool logging_)
+MoietyBuilder::MoietyBuilder(uint8_t n_, uint8_t d_, bool symmetric_, const std::vector<const Network*>& prefixes, bool logging_)
 	: n(n_), d(d_), symmetric(symmetric_), logging(logging_),
 	generator(n, d, symmetric), subSolver(n, symmetric)
 {
@@ -25,7 +25,7 @@ UnextendableSetBuilder::UnextendableSetBuilder(uint8_t n_, uint8_t d_, bool symm
 	witnessPerms.assign(prefixes.size(), {});
 }
 
-std::vector<uint64_t> UnextendableSetBuilder::Build()
+std::vector<uint64_t> MoietyBuilder::Build()
 {
 	// Initialize formula generator and solver
 	generator.Generate();
@@ -63,17 +63,17 @@ std::vector<uint64_t> UnextendableSetBuilder::Build()
 	return X;
 }
 
-double UnextendableSetBuilder::GetTotalSATTime() const
+double MoietyBuilder::GetTotalSATTime() const
 {
 	return totalSatTime;
 }
 
-double UnextendableSetBuilder::GetTotalScoreTime() const
+double MoietyBuilder::GetTotalScoreTime() const
 {
 	return totalScoreTime;
 }
 
-bool UnextendableSetBuilder::IsSAT()
+bool MoietyBuilder::IsSAT()
 {
 	// Run and time the SAT solve
 	Minisat::vec<Minisat::Lit> dummy;
@@ -88,13 +88,13 @@ bool UnextendableSetBuilder::IsSAT()
 	return ret == Minisat::l_True;
 }
 
-bool UnextendableSetBuilder::SubsumedTrivially(size_t prefixIdx, uint64_t lastAdded)
+bool MoietyBuilder::SubsumedTrivially(size_t prefixIdx, uint64_t lastAdded)
 {
 	uint64_t permuted = witnessPerms[prefixIdx](lastAdded);
 	return std::ranges::binary_search(prefixOutputs[prefixIdx], permuted);
 }
 
-size_t UnextendableSetBuilder::ScoreElements(std::vector<size_t>& scores, std::optional<uint64_t> lastAdded)
+size_t MoietyBuilder::ScoreElements(std::vector<size_t>& scores, std::optional<uint64_t> lastAdded)
 {
 	size_t numSubsumed = 0;
 	for (size_t localIdx = 0; localIdx < prefixOutputs.size(); localIdx++)
@@ -125,7 +125,7 @@ size_t UnextendableSetBuilder::ScoreElements(std::vector<size_t>& scores, std::o
 	return numSubsumed;
 }
 
-Network UnextendableSetBuilder::ReconstructPostfix() const
+Network MoietyBuilder::ReconstructPostfix() const
 {
 	auto [compMin, compMax] = generator.CompVarRange();
 	std::vector<bool> assignment(compMax - compMin + 1);
@@ -134,7 +134,7 @@ Network UnextendableSetBuilder::ReconstructPostfix() const
 	return generator.ParseAssignment(assignment);
 }
 
-std::optional<uint64_t> UnextendableSetBuilder::ChooseNewInput(const std::vector<size_t>& scores) const
+std::optional<uint64_t> MoietyBuilder::ChooseNewInput(const std::vector<size_t>& scores) const
 {
 	Network postfix = ReconstructPostfix();
 
@@ -152,7 +152,7 @@ std::optional<uint64_t> UnextendableSetBuilder::ChooseNewInput(const std::vector
 	return bestElement;
 }
 
-void UnextendableSetBuilder::AddNewInput(uint64_t x)
+void MoietyBuilder::AddNewInput(uint64_t x)
 {
 	X.push_back(x);
 

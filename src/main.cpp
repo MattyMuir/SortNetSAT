@@ -11,7 +11,7 @@
 
 #include "Timer.h"
 #include "PrefixSet.h"
-#include "UnextendableSetBuilder.h"
+#include "MoietyBuilder.h"
 #include "IncrementalExtender.h"
 
 // === Parameters ===
@@ -63,7 +63,7 @@ std::vector<const Network*> RandomSubset(const PrefixSet& prefixes, size_t size)
 void BuildAndTestMoiety(const std::vector<const Network*>& prefixes)
 {
 	// Build moiety
-	UnextendableSetBuilder builder{ globalN, globalD, globalSymmetric, prefixes, false };
+	MoietyBuilder builder{ globalN, globalD, globalSymmetric, prefixes, false };
 	auto moiety = builder.Build();
 	
 	// Propagate moiety

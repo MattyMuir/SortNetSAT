@@ -9,10 +9,10 @@
 
 #include "PrefixSet.h"
 
-class SetBuilderPruner
+class MoietyPruner
 {
 public:
-	SetBuilderPruner(PrefixSet& prefixes, uint8_t n_, uint8_t d_, bool symmetric_, size_t desiredSize_);
+	MoietyPruner(PrefixSet& prefixes, uint8_t n_, uint8_t d_, bool symmetric_, size_t desiredSize_);
 
 	void Prune();
 

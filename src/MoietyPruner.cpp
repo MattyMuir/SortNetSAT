@@ -1,4 +1,4 @@
-#include "SetBuilderPruner.h"
+#include "MoietyPruner.h"
 
 #include <iostream>
 #include <print>
@@ -7,12 +7,12 @@
 #include <algorithm>
 
 #include "Prefixes/prefixes.h"
-#include "UnextendableSetBuilder.h"
+#include "MoietyBuilder.h"
 
-SetBuilderPruner::SetBuilderPruner(PrefixSet& prefixes, uint8_t n_, uint8_t d_, bool symmetric_, size_t desiredSize_)
+MoietyPruner::MoietyPruner(PrefixSet& prefixes, uint8_t n_, uint8_t d_, bool symmetric_, size_t desiredSize_)
 	: globalPrefixes(prefixes), n(n_), d(d_), symmetric(symmetric_), desiredSize(desiredSize_) {}
 
-void SetBuilderPruner::Prune()
+void MoietyPruner::Prune()
 {
 	size_t numThreads = std::thread::hardware_concurrency() - 1;
 	std::vector<std::thread> workers;
@@ -25,7 +25,7 @@ void SetBuilderPruner::Prune()
 		worker.join();
 }
 
-std::vector<const Network*> SetBuilderPruner::GetRandomSubset(size_t maxSize) const
+std::vector<const Network*> MoietyPruner::GetRandomSubset(size_t maxSize) const
 {
 	// Produce a list of all prefix indices in a random order
 	thread_local std::mt19937_64 gen{ std::random_device{}() };
@@ -48,24 +48,24 @@ std::vector<const Network*> SetBuilderPruner::GetRandomSubset(size_t maxSize) co
 	return prefixes;
 }
 
-void SetBuilderPruner::CheckWorker()
+void MoietyPruner::CheckWorker()
 {
 	while (globalPrefixes.NumRemaining() > desiredSize)
 	{
 		// Get a random subset and build an unextendable set
 		auto prefixSubset = GetRandomSubset(5000);
-		UnextendableSetBuilder builder{ n, d, symmetric, prefixSubset, false };
-		auto unextendableSet = builder.Build();
+		MoietyBuilder builder{ n, d, symmetric, prefixSubset, false };
+		auto moiety = builder.Build();
 
 		// Log result
 		double satTime = builder.GetTotalSATTime();
 		double scoreTime = builder.GetTotalScoreTime();
-		if (unextendableSet.empty())
+		if (moiety.empty())
 			std::println("\nBuild failed   SAT/Score: {:.2f}/{:.2f}", satTime, scoreTime);
 		else
-			std::println("\nFound unextendable: |X| = {}   SAT/Score: {:.2f}/{:.2f}", unextendableSet.size(), satTime, scoreTime);
+			std::println("\nFound unextendable: |X| = {}   SAT/Score: {:.2f}/{:.2f}", moiety.size(), satTime, scoreTime);
 		std::cout.flush();
-		if (unextendableSet.empty()) continue;
+		if (moiety.empty()) continue;
 
 		SubsumptionSolver solver{ n, symmetric };
 		for (size_t prefixIdx = 0; prefixIdx < globalPrefixes.Size(); prefixIdx++)
@@ -78,14 +78,14 @@ void SetBuilderPruner::CheckWorker()
 			std::vector<uint64_t> otherOutputs = FactoredOutputSet{ otherPrefix, n }.ToVector();
 
 			// Check for subsumption
-			auto result = solver.Solve(unextendableSet, otherOutputs, 1, otherPrefix);
+			auto result = solver.Solve(moiety, otherOutputs, 1, otherPrefix);
 			if (result == DoesSubsume)
 				globalPrefixes.SetStatus(prefixIdx, false);
 		}
 	}
 }
 
-void SetBuilderPruner::Logger(std::stop_token st)
+void MoietyPruner::Logger(std::stop_token st)
 {
 	while (!st.stop_requested())
 	{

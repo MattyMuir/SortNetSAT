@@ -6,10 +6,10 @@
 #include "minisatutil.h"
 #include "FormulaGenerator.h"
 
-class UnextendableSetBuilder
+class MoietyBuilder
 {
 public:
-	UnextendableSetBuilder(uint8_t n_, uint8_t d_, bool symmetric_, const std::vector<const Network*>& prefixes, bool logging_);
+	MoietyBuilder(uint8_t n_, uint8_t d_, bool symmetric_, const std::vector<const Network*>& prefixes, bool logging_);
 
 	std::vector<uint64_t> Build();
 	double GetTotalSATTime() const;
