@@ -23,6 +23,7 @@ protected:
 	// Global state
 	std::vector<std::vector<uint64_t>> prefixOutputs;
 	std::vector<bool> subsumed;
+	size_t numSubsumed;
 	std::vector<Permutation> witnessPerms;
 	FormulaGenerator generator;
 	double lastSatTime, totalSatTime = 0.0, totalScoreTime = 0.0;
@@ -30,9 +31,11 @@ protected:
 	SubsumptionSolver subSolver;
 	std::vector<uint64_t> X;
 
+	void InitializeWitnesses(const std::vector<const Network*>& prefixes);
 	bool IsSAT();
 	bool SubsumedTrivially(size_t prefixIdx, uint64_t lastAdded);
-	size_t ScoreElements(std::vector<size_t>& scores, std::optional<uint64_t> lastAdded);
+	void UpdateWitnesses(uint64_t lastAdded);
+	std::vector<size_t> ScoreElements();
 	Network ReconstructPostfix() const;
 	std::optional<uint64_t> ChooseNewInput(const std::vector<size_t>& subScores) const;
 	void AddNewInput(uint64_t x);

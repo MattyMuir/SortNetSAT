@@ -30,13 +30,18 @@ Network WindowMinimizer::Optimize(const Network& initialPrefix_, size_t runs, si
 
 	// Extract best permutation
 	auto bestPermSpan = GetPerm(idxs[0]);
-	Permutation bestPerm{ bestPermSpan.begin(), bestPermSpan.end() };
+	bestPerm.assign(bestPermSpan.begin(), bestPermSpan.end());
 
 	// Apply this permutation to the initial prefix
 	Network bestPrefix{ initialPrefix };
 	bestPrefix.Permute(bestPerm);
 	bestPrefix.Untangle();
 	return bestPrefix;
+}
+
+Permutation WindowMinimizer::GetBestPerm()
+{
+	return bestPerm;
 }
 
 std::span<uint64_t> WindowMinimizer::GetOutputs(size_t idx)

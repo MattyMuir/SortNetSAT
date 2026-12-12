@@ -17,6 +17,7 @@ public:
 	WindowMinimizer(uint8_t n_, bool symmetric_, std::mt19937_64::result_type seed = std::random_device{}());
 
 	Network Optimize(const Network& initialPrefix_, size_t runs, size_t populationSize);
+	Permutation GetBestPerm();
 
 protected:
 	uint8_t n;
@@ -30,6 +31,7 @@ protected:
 	std::vector<uint64_t> allOutputs;
 	std::vector<uint8_t> allPerms;
 	std::vector<uint64_t> allWindowWidths;
+	Permutation bestPerm;
 
 	std::span<uint64_t> GetOutputs(size_t idx);
 	std::span<uint8_t> GetPerm(size_t idx);

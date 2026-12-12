@@ -23,7 +23,8 @@ MoietyBuilder::MoietyBuilder(uint8_t n_, uint8_t d_, bool symmetric_, const std:
 
 	// Initialize global state
 	subsumed.assign(prefixes.size(), true);
-	witnessPerms.assign(prefixes.size(), {});
+	numSubsumed = prefixes.size();
+	InitializeWitnesses(prefixes);
 }
 
 std::vector<uint64_t> MoietyBuilder::Build()
@@ -32,7 +33,6 @@ std::vector<uint64_t> MoietyBuilder::Build()
 	generator.Generate();
 	LoadExpressionMinisat(satSolver, generator.GetExpression());
 
-	std::optional<uint64_t> lastAdded = std::nullopt;
 	for (;;)
 	{
 		// Solve the CNF formula
@@ -43,22 +43,20 @@ std::vector<uint64_t> MoietyBuilder::Build()
 		}
 
 		// Score every element for inclusion
-		std::vector<size_t> scores(1ULL << n, 0);
 		Timer timer;
-		size_t numSubsumed = ScoreElements(scores, lastAdded);
+		auto scores = ScoreElements();
 		timer.Stop();
 		totalScoreTime += timer.GetSeconds();
 		if (logging) std::println("SAT: |X| = {} subsumes {} solve took {}s", X.size(), numSubsumed, lastSatTime);
-
-		if (!numSubsumed) return {};
 
 		// Choose the highest scoring unsorted element
 		auto newInput = ChooseNewInput(scores);
 		if (!newInput) return {};
 
 		// Add element to X and the formula
-		lastAdded = newInput;
 		AddNewInput(*newInput);
+		UpdateWitnesses(*newInput);
+		if (!numSubsumed) return {};
 	}
 
 	return X;
@@ -72,6 +70,13 @@ double MoietyBuilder::GetTotalSATTime() const
 double MoietyBuilder::GetTotalScoreTime() const
 {
 	return totalScoreTime;
+}
+
+void MoietyBuilder::InitializeWitnesses(const std::vector<const Network*>& prefixes)
+{
+	Permutation identity(n);
+	std::iota(identity.begin(), identity.end(), 0);
+	witnessPerms.assign(prefixes.size(), identity);
 }
 
 bool MoietyBuilder::IsSAT()
@@ -95,35 +100,42 @@ bool MoietyBuilder::SubsumedTrivially(size_t prefixIdx, uint64_t lastAdded)
 	return std::ranges::binary_search(prefixOutputs[prefixIdx], permuted);
 }
 
-size_t MoietyBuilder::ScoreElements(std::vector<size_t>& scores, std::optional<uint64_t> lastAdded)
+void MoietyBuilder::UpdateWitnesses(uint64_t lastAdded)
 {
-	size_t numSubsumed = 0;
 	for (size_t localIdx = 0; localIdx < prefixOutputs.size(); localIdx++)
 	{
 		if (!subsumed[localIdx]) continue;
-		const std::vector<uint64_t>& outputs = prefixOutputs[localIdx];
 
 		// Check if the previous witness perm is still valid after the last addition
-		if (!lastAdded || !SubsumedTrivially(localIdx, *lastAdded))
+		if (SubsumedTrivially(localIdx, lastAdded)) continue;
+
+		// Run a full subsumption test and update the witness perm
+		if (subSolver.Solve(X, prefixOutputs[localIdx]) == DoesSubsume)
 		{
-			// Run a full subsumption test and update the witness perm
-			if (subSolver.Solve(X, outputs) != DoesSubsume)
-			{
-				subsumed[localIdx] = false;
-				continue;
-			}
 			witnessPerms[localIdx] = subSolver.GetPerm();
 		}
+		else
+		{
+			subsumed[localIdx] = false;
+			numSubsumed--;
+		}
+	}
+}
+
+std::vector<size_t> MoietyBuilder::ScoreElements(void)
+{
+	std::vector<size_t> scores(1ULL << n);
+	for (size_t localIdx = 0; localIdx < prefixOutputs.size(); localIdx++)
+	{
+		if (!subsumed[localIdx]) continue;
 
 		// Update counters
-		numSubsumed++;
 		Permutation invPerm{ witnessPerms[localIdx] };
 		invPerm.Invert();
-		for (uint64_t bx : outputs)
+		for (uint64_t bx : prefixOutputs[localIdx])
 			scores[invPerm(bx)]++;
 	}
-
-	return numSubsumed;
+	return scores;
 }
 
 Network MoietyBuilder::ReconstructPostfix() const

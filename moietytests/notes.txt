@@ -1,0 +1,3 @@
+V1 - Original
+V2 - Break ties by window width
+V3 - No exceptions in subsumption solver
