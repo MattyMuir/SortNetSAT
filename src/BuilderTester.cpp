@@ -5,6 +5,7 @@
 #include <thread>
 #include <random>
 #include <numeric>
+#include <algorithm>
 
 #include "MoietyBuilder.h"
 #include "Timer.h"
