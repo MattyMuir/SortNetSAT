@@ -30,6 +30,7 @@ void MoietyTest()
 
 int main()
 {
+#if 0
 	// Parameters
 	uint8_t n = 18;
 	uint8_t d = 7;
@@ -37,7 +38,7 @@ int main()
 	PrefixSet allPrefixes{ "C:\\Users\\matty\\source\\repos\\SortNetSAT\\prefixes\\18_3_sym.txt" };
 
 	// Choose random subset of prefixes
-	static std::mt19937_64 gen{ 0 };
+	static std::mt19937_64 gen{ 2 };
 	std::vector<size_t> idxs(allPrefixes.Size());
 	std::iota(idxs.begin(), idxs.end(), 0);
 	std::shuffle(idxs.begin(), idxs.end(), gen);
@@ -48,4 +49,7 @@ int main()
 
 	MoietyBuilder builder{ n, d, symmetric, sampleSet, true };
 	auto moiety = builder.Build();
+#else
+	MoietyTest();
+#endif
 }

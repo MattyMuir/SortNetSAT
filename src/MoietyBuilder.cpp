@@ -94,7 +94,7 @@ bool MoietyBuilder::IsSAT()
 	return ret == Minisat::l_True;
 }
 
-bool MoietyBuilder::SubsumedTrivially(size_t prefixIdx, uint64_t lastAdded)
+bool MoietyBuilder::SubsumedTrivially(size_t prefixIdx, uint64_t lastAdded) const
 {
 	uint64_t permuted = witnessPerms[prefixIdx](lastAdded);
 	return std::ranges::binary_search(prefixOutputs[prefixIdx], permuted);
@@ -122,6 +122,21 @@ void MoietyBuilder::UpdateWitnesses(uint64_t lastAdded)
 	}
 }
 
+size_t MoietyBuilder::AccurateScore(uint64_t newInput)
+{
+	size_t score = 0;
+	for (size_t localIdx = 0; localIdx < prefixOutputs.size(); localIdx++)
+	{
+		if (!subsumed[localIdx]) continue;
+		if (SubsumedTrivially(localIdx, newInput)) { score++; continue; }
+
+		X.push_back(newInput);
+		if (subSolver.Solve(X, prefixOutputs[localIdx]) == DoesSubsume) score++;
+		X.pop_back();
+	}
+	return score;
+}
+
 std::vector<size_t> MoietyBuilder::ScoreElements(void)
 {
 	std::vector<size_t> scores(1ULL << n);
@@ -147,7 +162,7 @@ Network MoietyBuilder::ReconstructPostfix() const
 	return generator.ParseAssignment(assignment);
 }
 
-std::optional<uint64_t> MoietyBuilder::ChooseNewInput(const std::vector<size_t>& subScores) const
+std::optional<uint64_t> MoietyBuilder::ChooseNewInput(const std::vector<size_t>& subScores)
 {
 	struct InputScore
 	{
@@ -156,24 +171,39 @@ std::optional<uint64_t> MoietyBuilder::ChooseNewInput(const std::vector<size_t>&
 		auto operator<=>(const InputScore& other) const = default;
 	};
 
+	// Score all unsorted elements
 	Network postfix = ReconstructPostfix();
-
-	std::optional<uint64_t> bestElement = std::nullopt;
-	InputScore bestScore{ 0, 0 };
+	std::vector<std::pair<uint64_t, InputScore>> allScores;
 	for (uint64_t x = 0; x < (1ULL << n); x++)
 	{
+		if (IsSorted(n, postfix(x))) continue;
+		
 		// Score element
 		size_t subScore = subScores[x];
 		uint64_t negWindowWidth = n - WindowWidth(n, x);
 		InputScore score{ subScore, negWindowWidth };
-
-		// Update best element and score
-		if (score <= bestScore) continue;
-		if (IsSorted(n, postfix(x))) continue;
-		bestElement = x;
-		bestScore = score;
+		allScores.emplace_back(x, score);
 	}
+	if (allScores.empty()) return {};
 
+	// Sort elements by score and select the best few
+	std::ranges::sort(allScores, std::greater{}, [](const auto& pair) { return pair.second; });
+	size_t rescoreNum = 5;
+	if (allScores.size() > rescoreNum) allScores.resize(rescoreNum);
+
+	for (const auto& [x, score] : allScores)
+		std::println("{:0>{}b}: approx score {} neg-width {}", x, n, score.subScore, score.negWindowWidth);
+
+	// Rescore elements
+	for (auto& [x, score] : allScores)
+		score.subScore = AccurateScore(x);
+
+	std::println("==========");
+	for (const auto& [x, score] : allScores)
+		std::println("{:0>{}b}: actual score {} neg-width {}", x, n, score.subScore, score.negWindowWidth);
+
+	// Choose the highest after rescoring
+	auto [bestElement, bestScore] = std::ranges::max(allScores, {}, [](const auto& pair) { return pair.second; });
 	return bestElement;
 }
 

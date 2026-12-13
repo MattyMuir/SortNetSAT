@@ -33,10 +33,11 @@ protected:
 
 	void InitializeWitnesses(const std::vector<const Network*>& prefixes);
 	bool IsSAT();
-	bool SubsumedTrivially(size_t prefixIdx, uint64_t lastAdded);
+	bool SubsumedTrivially(size_t prefixIdx, uint64_t lastAdded) const;
 	void UpdateWitnesses(uint64_t lastAdded);
+	size_t AccurateScore(uint64_t newInput);
 	std::vector<size_t> ScoreElements();
 	Network ReconstructPostfix() const;
-	std::optional<uint64_t> ChooseNewInput(const std::vector<size_t>& subScores) const;
+	std::optional<uint64_t> ChooseNewInput(const std::vector<size_t>& subScores);
 	void AddNewInput(uint64_t x);
 };
