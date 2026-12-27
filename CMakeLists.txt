@@ -27,4 +27,5 @@ endif()
 
 # === Projects ===
 project("SortNetSAT")
+add_subdirectory("deps/cadical")
 add_subdirectory("src")

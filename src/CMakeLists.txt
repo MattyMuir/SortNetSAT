@@ -19,6 +19,8 @@ target_link_libraries(SortNetSAT PUBLIC bliss::bliss)
 find_package(Threads REQUIRED)
 target_link_libraries(SortNetSAT PUBLIC Threads::Threads)
 
+target_link_libraries(SortNetSAT PUBLIC cadical)
+
 # === Feature Enables ===
 target_include_directories(SortNetSAT PRIVATE ".")
 if (SNS_MSVC_STATIC_RUNTIME)
