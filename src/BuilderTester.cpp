@@ -20,7 +20,7 @@ void BuilderTester::Test(const TesterParams& params_)
 	numBuildsStarted = 0;
 
 	// Log header
-	std::println("|X|,numSubsumed,scoreTime,satTime,propagateTime");
+	std::println("|X|,numSubsumed,scoreTime,satTime,buildTime,propagateTime");
 	std::cout.flush();
 
 	// Launch tester threads
@@ -81,7 +81,9 @@ void BuilderTester::TestThread()
 		// Build a moiety
 		auto sampleSet = RandomPrefixSubset();
 		MoietyBuilder builder{ n, d, symmetric, sampleSet, false };
+		Timer buildTimer;
 		auto moiety = builder.Build();
+		buildTimer.Stop();
 
 		// Test the moiety
 		Timer propagateTimer;
@@ -91,12 +93,14 @@ void BuilderTester::TestThread()
 		// Log result
 		double scoreTime = builder.GetTotalScoreTime();
 		double satTime = builder.GetTotalSATTime();
+		double buildTime = buildTimer.GetSeconds();
 		double propagateTime = propagateTimer.GetSeconds();
-		std::println("{},{},{},{},{}",
+		std::println("{},{},{},{},{},{}",
 			moiety.size(),
 			numSubsumed,
 			scoreTime,
 			satTime,
+			buildTime,
 			propagateTime);
 		std::cout.flush();
 	}

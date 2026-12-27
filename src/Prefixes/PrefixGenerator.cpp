@@ -1,6 +1,7 @@
 #include "PrefixGenerator.h"
 
 #include <print>
+#include <iostream>
 #include <random>
 #include <numeric>
 #include <unordered_set>
@@ -319,6 +320,7 @@ void PrefixGenerator::CleanupWorker()
 		// Log progress
 		size_t progress = globalPrefixIdx.load(std::memory_order_relaxed);
 		std::print("Pruning {:>7.3f}%\r", (double)progress / globalPrefixes.size() * 100.0);
+		std::cout.flush();
 	}
 }
 

@@ -6,11 +6,9 @@
 
 #include "BuilderTester.h"
 #include "MoietyBuilder.h"
-#include "Prefixes/prefixes.h"
-#include "IncrementalExtender.h"
-#include "SimpleExtender.h"
-#include "Timer.h"
 #include "Prefixes/PrefixGenerator.h"
+#include "Prefixes/prefixes.h"
+#include "Timer.h"
 
 void MoietyTest()
 {
@@ -36,56 +34,14 @@ void MoietyTest()
 
 void Unsym18()
 {
-	uint8_t n = 18;
-	auto allPrefixes = ParsePrefixFile("C:\\Users\\matty\\source\\repos\\SortNetSAT\\prefixes\\BZ_18.txt");
+	uint8_t n = 12;
+	uint8_t d = 3;
+	bool symmetric = false;
 
-	std::ranges::sort(allPrefixes, {}, [n](const Network& prefix) { return FactoredOutputSet{ prefix, n }.Size(); });
-
-	Network bestPrefix = allPrefixes[1];
-	FactoredOutputSet bestOutputs{ bestPrefix, n };
-
-#if 0
-	size_t fewestOutputs = SIZE_MAX;
-	Network bestLayer{};
-	size_t numVisited = 0;
-	ForEachLayer(n, [&](const Network& layer) {
-		if (layer.size() != (n / 2)) return;
-
-		FactoredOutputSet newOutputs{ bestOutputs };
-		newOutputs.ApplyCEs(layer);
-		size_t numOutputs = newOutputs.Size();
-
-		if (numOutputs < fewestOutputs)
-		{
-			fewestOutputs = numOutputs;
-			bestLayer = layer;
-			std::println("\n{}: {}", fewestOutputs, layer);
-		}
-
-		numVisited++;
-		if (numVisited % 1000 == 0)
-			std::print("Progress: {:.5f}%\r", (double)numVisited / 34'459'425 * 100.0);
-		});
-#endif
-
-	bestPrefix += ParseNetwork("[(0,2),(1,3),(4,13),(5,12),(6,8),(7,9),(10,11),(14,16),(15,17)]");
-	IncrementalExtender extender{ n, 7, false, bestPrefix, true };
+	PrefixGenerator generator{ n, d, symmetric };
+	generator.LoadPrevious(1, { PrefixBZ(n) });
 
 	TIMER(t);
-	bool extendable = extender.Extend();
+	auto allPrefixes = generator.GeneratePrefixes();
 	STOP_LOG(t);
-
-	std::println("{}", extendable ? "SAT" : "UNSAT");
-
-	if (extendable)
-		std::println("{:l}", extender.GetNetwork());
-}
-
-int main()
-{
-	Expression expr;
-	Literal v = expr.NextVar();
-	expr.AddClause({ v });
-
-	auto numVars = expr.NumVars();
 }

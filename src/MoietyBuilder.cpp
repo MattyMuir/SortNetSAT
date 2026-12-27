@@ -160,6 +160,7 @@ Network MoietyBuilder::ReconstructPostfix() const
 
 std::optional<uint64_t> MoietyBuilder::ChooseNewInput(const std::vector<size_t>& subScores)
 {
+#if 0
 	struct InputScore
 	{
 		size_t subScore;
@@ -177,10 +178,9 @@ std::optional<uint64_t> MoietyBuilder::ChooseNewInput(const std::vector<size_t>&
 		// Score element
 		size_t subScore = subScores[x];
 		uint64_t negWindowWidth = n - WindowWidth(n, x);
-		InputScore score{ subScore, negWindowWidth };
-		allScores.emplace_back(x, score);
+		allScores.emplace_back(InputScore{ subScore, negWindowWidth });
 	}
-	if (allScores.empty()) return {};
+	if (allScores.empty()) return std::nullopt;
 
 	// Sort elements by score and select the best few
 	std::ranges::sort(allScores, std::greater{}, [](const auto& pair) { return pair.second; });
@@ -194,6 +194,34 @@ std::optional<uint64_t> MoietyBuilder::ChooseNewInput(const std::vector<size_t>&
 	// Choose the highest after rescoring
 	auto [bestElement, bestScore] = std::ranges::max(allScores, {}, [](const auto& pair) { return pair.second; });
 	return bestElement;
+#else
+	struct InputScore
+	{
+		size_t subScore;
+		uint64_t negWindowWidth;
+		auto operator<=>(const InputScore& other) const = default;
+	};
+
+	Network postfix = ReconstructPostfix();
+
+	std::optional<uint64_t> bestElement = std::nullopt;
+	InputScore bestScore{ 0, 0 };
+	for (uint64_t x = 0; x < (1ULL << n); x++)
+	{
+		// Score element
+		size_t subScore = subScores[x];
+		uint64_t negWindowWidth = n - WindowWidth(n, x);
+		InputScore score{ subScore, negWindowWidth };
+
+		// Update best element and score
+		if (score <= bestScore) continue;
+		if (IsSorted(n, postfix(x))) continue;
+		bestElement = x;
+		bestScore = score;
+	}
+
+	return bestElement;
+#endif
 }
 
 void MoietyBuilder::AddNewInput(uint64_t x)
