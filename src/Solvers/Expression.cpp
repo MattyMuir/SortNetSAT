@@ -43,6 +43,11 @@ size_t Expression::NumClauses() const
 	return clauses.size();
 }
 
+const Clause& Expression::GetClause(size_t idx) const
+{
+	return clauses[idx];
+}
+
 const std::vector<Clause>& Expression::GetClauses() const
 {
 	return clauses;
@@ -54,7 +59,7 @@ void Expression::SaveToFile(const std::string& filepath) const
 	serializer.Serialize(*this);
 }
 
-void Expression::SanityCheck() const
+void Expression::LogStats() const
 {
 	// Duplicate clauses
 	size_t numDuplicate = 0;

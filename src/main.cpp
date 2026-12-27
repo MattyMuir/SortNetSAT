@@ -6,11 +6,17 @@
 
 #include "BuilderTester.h"
 #include "MoietyBuilder.h"
+#include "Prefixes/prefixes.h"
+#include "IncrementalExtender.h"
+#include "SimpleExtender.h"
+#include "Timer.h"
+#include "Prefixes/PrefixGenerator.h"
 
 void MoietyTest()
 {
 	// Load prefixes
-	PrefixSet allPrefixes{ "./prefixes/18_3_sym.txt" };
+	//PrefixSet allPrefixes{ "./prefixes/18_3_sym.txt" };
+	PrefixSet allPrefixes{ "C:\\Users\\matty\\source\\repos\\SortNetSAT\\prefixes\\18_3_sym.txt" };
 	std::println("Loaded {} prefixes", allPrefixes.Size());
 	std::cout.flush();
 
@@ -23,33 +29,63 @@ void MoietyTest()
 	// Launch test
 	TesterParams params{
 		.totalMoieties = 1000,
-		.sampleSetSize = 5000
+		.sampleSetSize = 100
 	};
 	tester.Test(params);
 }
 
+void Unsym18()
+{
+	uint8_t n = 18;
+	auto allPrefixes = ParsePrefixFile("C:\\Users\\matty\\source\\repos\\SortNetSAT\\prefixes\\BZ_18.txt");
+
+	std::ranges::sort(allPrefixes, {}, [n](const Network& prefix) { return FactoredOutputSet{ prefix, n }.Size(); });
+
+	Network bestPrefix = allPrefixes[1];
+	FactoredOutputSet bestOutputs{ bestPrefix, n };
+
+#if 0
+	size_t fewestOutputs = SIZE_MAX;
+	Network bestLayer{};
+	size_t numVisited = 0;
+	ForEachLayer(n, [&](const Network& layer) {
+		if (layer.size() != (n / 2)) return;
+
+		FactoredOutputSet newOutputs{ bestOutputs };
+		newOutputs.ApplyCEs(layer);
+		size_t numOutputs = newOutputs.Size();
+
+		if (numOutputs < fewestOutputs)
+		{
+			fewestOutputs = numOutputs;
+			bestLayer = layer;
+			std::println("\n{}: {}", fewestOutputs, layer);
+		}
+
+		numVisited++;
+		if (numVisited % 1000 == 0)
+			std::print("Progress: {:.5f}%\r", (double)numVisited / 34'459'425 * 100.0);
+		});
+#endif
+
+	bestPrefix += ParseNetwork("[(0,2),(1,3),(4,13),(5,12),(6,8),(7,9),(10,11),(14,16),(15,17)]");
+	IncrementalExtender extender{ n, 7, false, bestPrefix, true };
+
+	TIMER(t);
+	bool extendable = extender.Extend();
+	STOP_LOG(t);
+
+	std::println("{}", extendable ? "SAT" : "UNSAT");
+
+	if (extendable)
+		std::println("{:l}", extender.GetNetwork());
+}
+
 int main()
 {
-#if 0
-	// Parameters
-	uint8_t n = 18;
-	uint8_t d = 7;
-	bool symmetric = true;
-	PrefixSet allPrefixes{ "C:\\Users\\matty\\source\\repos\\SortNetSAT\\prefixes\\18_3_sym.txt" };
+	Expression expr;
+	Literal v = expr.NextVar();
+	expr.AddClause({ v });
 
-	// Choose random subset of prefixes
-	static std::mt19937_64 gen{ 2 };
-	std::vector<size_t> idxs(allPrefixes.Size());
-	std::iota(idxs.begin(), idxs.end(), 0);
-	std::shuffle(idxs.begin(), idxs.end(), gen);
-	idxs.resize(5000);
-	std::vector<const Network*> sampleSet;
-	for (size_t idx : idxs)
-		sampleSet.push_back(&allPrefixes[idx]);
-
-	MoietyBuilder builder{ n, d, symmetric, sampleSet, true };
-	auto moiety = builder.Build();
-#else
-	MoietyTest();
-#endif
+	auto numVars = expr.NumVars();
 }

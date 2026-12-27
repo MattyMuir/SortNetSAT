@@ -4,7 +4,7 @@
 
 #include <sortnetutils.h>
 
-#include "Expression.h"
+#include "Solvers/Expression.h"
 #include "VariableFamily.h"
 
 struct CEd

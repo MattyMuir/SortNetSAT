@@ -3,7 +3,7 @@
 #include <sortnetutils.h>
 #include <subsumption.h>
 
-#include "minisatutil.h"
+#include "Solvers/solverconfig.h"
 #include "FormulaGenerator.h"
 
 class MoietyBuilder
@@ -27,7 +27,7 @@ protected:
 	std::vector<Permutation> witnessPerms;
 	FormulaGenerator generator;
 	double lastSatTime, totalSatTime = 0.0, totalScoreTime = 0.0;
-	Minisat::Solver satSolver;
+	DefaultSatSolver satSolver;
 	SubsumptionSolver subSolver;
 	std::vector<uint64_t> X;
 

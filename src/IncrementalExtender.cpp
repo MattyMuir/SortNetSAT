@@ -8,9 +8,9 @@
 #include "Prefixes/prefixes.h"
 
 IncrementalExtender::IncrementalExtender(uint8_t n_, uint8_t d_, bool symmetric_, const Network& prefix, bool logging_)
-	: Extender(n_, symmetric_, prefix), logging(logging_), generator(n, d_, symmetric)
+	: Extender(n_, symmetric_, prefix), logging(logging_), generator(n, d_, symmetric), solver(generator.GetExpression())
 {
-	solver.verbosity = 0;
+	solver.SetVerbosity(Verbosity::Silent);
 }
 
 void IncrementalExtender::SetParameters(size_t maxAddNum_)
@@ -25,16 +25,14 @@ bool IncrementalExtender::Extend()
 
 	// Generate core network structural requirements and definitions
 	generator.Generate();
-	LoadExpressionMinisat(solver, generator.GetExpression());
 
 	// Run main incremental loop
 	excludedInputs = prefixOutputs;
 	for (;;)
 	{
 		// Solve the CNF formula
-		Minisat::vec<Minisat::Lit> dummy;
-		Minisat::lbool ret = solver.solveLimited(dummy);
-		if (ret != Minisat::l_True) return false;
+		if (solver.SyncSolve() == SatResult::Unsat)
+			return false;
 
 		// Get the indices of all failing inputs
 		std::vector<FailingInput> failing = GetFailingInputs();
@@ -67,9 +65,7 @@ std::vector<uint64_t> IncrementalExtender::GetIncludedInputs() const
 Network IncrementalExtender::ReconstructPostfix() const
 {
 	auto [compMin, compMax] = generator.CompVarRange();
-	std::vector<bool> assignment(compMax - compMin + 1);
-	for (Literal v = compMin; v <= compMax; v++)
-		assignment[v - compMin] = (solver.model[v - 1] == Minisat::l_True);
+	auto assignment = solver.ModelValues(compMin, compMax);
 	return generator.ParseAssignment(assignment);
 }
 
@@ -154,23 +150,9 @@ std::vector<size_t> IncrementalExtender::ChooseNewTestors(const std::vector<Fail
 
 void IncrementalExtender::IncludeNewInputs(const std::vector<size_t>& newTestors)
 {
-	const Expression& expr = generator.GetExpression();
-
 	// Add new inputs to the formula
-	size_t numClausesBefore = expr.NumClauses();
-	size_t varsBefore = expr.NumVars();
 	for (size_t newInputIdx : newTestors)
 		generator.AddInput(excludedInputs[newInputIdx]);
-
-	// Add new variables to the solver
-	size_t numVarsAdded = expr.NumVars() - varsBefore;
-	for (size_t i = 0; i < numVarsAdded; i++)
-		solver.newVar();
-
-	// Add new clauses to the solver
-	const auto& allClauses = expr.GetClauses();
-	for (size_t i = numClausesBefore; i < allClauses.size(); i++)
-		solver.addClause(ConvertClause(allClauses[i]));
 
 	// Include the new inputs
 	for (size_t i : newTestors)

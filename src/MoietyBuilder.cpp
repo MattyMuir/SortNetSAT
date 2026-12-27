@@ -12,7 +12,7 @@
 
 MoietyBuilder::MoietyBuilder(uint8_t n_, uint8_t d_, bool symmetric_, const std::vector<const Network*>& prefixes, bool logging_)
 	: n(n_), d(d_), symmetric(symmetric_), logging(logging_),
-	generator(n, d, symmetric), subSolver(n, symmetric)
+	generator(n, d, symmetric), satSolver(generator.GetExpression()), subSolver(n, symmetric)
 {
 	// Compute prefix outputs
 	for (const Network* prefix : prefixes)
@@ -31,7 +31,6 @@ std::vector<uint64_t> MoietyBuilder::Build()
 {
 	// Initialize formula generator and solver
 	generator.Generate();
-	LoadExpressionMinisat(satSolver, generator.GetExpression());
 
 	for (;;)
 	{
@@ -82,16 +81,15 @@ void MoietyBuilder::InitializeWitnesses(const std::vector<const Network*>& prefi
 bool MoietyBuilder::IsSAT()
 {
 	// Run and time the SAT solve
-	Minisat::vec<Minisat::Lit> dummy;
 	Timer timer;
-	Minisat::lbool ret = satSolver.solveLimited(dummy);
+	SatResult ret = satSolver.SyncSolve();
 	timer.Stop();
 
 	// Update global stats
 	lastSatTime = timer.GetSeconds();
 	totalSatTime += lastSatTime;
 
-	return ret == Minisat::l_True;
+	return ret == SatResult::Sat;
 }
 
 bool MoietyBuilder::SubsumedTrivially(size_t prefixIdx, uint64_t lastAdded) const
@@ -156,9 +154,7 @@ std::vector<size_t> MoietyBuilder::ScoreElements(void)
 Network MoietyBuilder::ReconstructPostfix() const
 {
 	auto [compMin, compMax] = generator.CompVarRange();
-	std::vector<bool> assignment(compMax - compMin + 1);
-	for (Literal v = compMin; v <= compMax; v++)
-		assignment[v - compMin] = (satSolver.model[v - 1] == Minisat::l_True);
+	auto assignment = satSolver.ModelValues(compMin, compMax);
 	return generator.ParseAssignment(assignment);
 }
 
@@ -191,16 +187,9 @@ std::optional<uint64_t> MoietyBuilder::ChooseNewInput(const std::vector<size_t>&
 	size_t rescoreNum = 5;
 	if (allScores.size() > rescoreNum) allScores.resize(rescoreNum);
 
-	for (const auto& [x, score] : allScores)
-		std::println("{:0>{}b}: approx score {} neg-width {}", x, n, score.subScore, score.negWindowWidth);
-
 	// Rescore elements
 	for (auto& [x, score] : allScores)
 		score.subScore = AccurateScore(x);
-
-	std::println("==========");
-	for (const auto& [x, score] : allScores)
-		std::println("{:0>{}b}: actual score {} neg-width {}", x, n, score.subScore, score.negWindowWidth);
 
 	// Choose the highest after rescoring
 	auto [bestElement, bestScore] = std::ranges::max(allScores, {}, [](const auto& pair) { return pair.second; });
@@ -210,20 +199,5 @@ std::optional<uint64_t> MoietyBuilder::ChooseNewInput(const std::vector<size_t>&
 void MoietyBuilder::AddNewInput(uint64_t x)
 {
 	X.push_back(x);
-
-	// Add new input to the generator
-	const Expression& expr = generator.GetExpression();
-	size_t numClausesBefore = expr.NumClauses();
-	size_t varsBefore = expr.NumVars();
 	generator.AddInput(x);
-
-	// Add new variables to the solver
-	size_t numVarsAdded = expr.NumVars() - varsBefore;
-	for (size_t i = 0; i < numVarsAdded; i++)
-		satSolver.newVar();
-
-	// Add new clauses to the solver
-	const auto& allClauses = expr.GetClauses();
-	for (size_t i = numClausesBefore; i < allClauses.size(); i++)
-		satSolver.addClause(ConvertClause(allClauses[i]));
 }

@@ -35,10 +35,11 @@ public:
 
     size_t NumVars() const;
     size_t NumClauses() const;
+    const Clause& GetClause(size_t idx) const;
     const std::vector<Clause>& GetClauses() const;
 
     void SaveToFile(const std::string& filepath) const;
-    void SanityCheck() const;
+    void LogStats() const;
 
 protected:
     Literal nextVar = 1;

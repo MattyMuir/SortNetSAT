@@ -1,3 +1,7 @@
 V1 - Original
 V2 - Break ties by window width
 V3 - No exceptions in subsumption solver
+V4 - Rescore the best 5 elements
+V5 - Fix the build timer
+V6 - Set the sampling-set size to 1000 (vs the previous 5000)
+V7 - Original version (no rescoring, sample set 5000) with build timer added

@@ -1,5 +1,5 @@
 #pragma once
-#include "minisatutil.h"
+#include "Solvers/solverconfig.h"
 #include "Extender.h"
 #include "FormulaGenerator.h"
 
@@ -25,7 +25,7 @@ protected:
 	size_t maxAddNum = 4;
 
 	FormulaGenerator generator;
-	Minisat::Solver solver;
+	DefaultSatSolver solver;
 
 	std::vector<uint64_t> excludedInputs, includedInputs;
 
