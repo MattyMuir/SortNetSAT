@@ -1,14 +1,9 @@
 #include <iostream>
 #include <print>
-#include <random>
-#include <algorithm>
-#include <numeric>
 
 #include "BuilderTester.h"
-#include "MoietyBuilder.h"
-#include "Prefixes/PrefixGenerator.h"
-#include "Prefixes/prefixes.h"
-#include "Timer.h"
+#include "SimpleExtender.h"
+#include "IncrementalExtender.h"
 
 void MoietyTest()
 {
@@ -27,21 +22,29 @@ void MoietyTest()
 	// Launch test
 	TesterParams params{
 		.totalMoieties = 1000,
-		.sampleSetSize = 100
+		.sampleSetSize = 1000
 	};
 	tester.Test(params);
 }
 
-void Unsym18()
+int main()
 {
-	uint8_t n = 12;
-	uint8_t d = 3;
-	bool symmetric = false;
+	uint8_t n = 16;
+	uint8_t d = 7;
+	bool symmetric = true;
+	Network prefix = ParseNetwork(R"(
+		[(0,5),(1,4),(2,12),(3,13),(6,7),(8,9),(10,15),(11,14)]
+		[(0,2),(1,10),(3,6),(4,7),(5,14),(8,11),(9,12),(13,15)]
+		)");
 
-	PrefixGenerator generator{ n, d, symmetric };
-	generator.LoadPrevious(1, { PrefixBZ(n) });
+	IncrementalExtender extender{ n, d, symmetric, prefix, true };
+	bool extendable = extender.Extend();
+	std::println("\n{}", extendable ? "SAT" : "UNSAT");
 
-	TIMER(t);
-	auto allPrefixes = generator.GeneratePrefixes();
-	STOP_LOG(t);
+	if (extendable)
+	{
+		Network network = extender.GetNetwork();
+		std::println("{:l}", network);
+		std::println("Num outputs: {}", FactoredOutputSet{ network, n }.Size());
+	}
 }

@@ -1,3 +1,4 @@
+#pragma once
 #include "Expression.h"
 
 enum class SatResult { Sat, Unsat, Unknown };
